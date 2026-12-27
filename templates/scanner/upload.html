@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Scan &amp; OCR | Nepali OCR &amp; Translator{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Upload Document for Nepali OCR</h2>
+    <form method="post" enctype="multipart/form-data" id="ocr-upload-form">
+        {% csrf_token %}
+        <div style="margin-bottom: 1rem;">
+            <label for="{{ form.title.id_for_label }}"><strong>{{ form.title.label }}</strong></label>
+            {{ form.title }}
+            {% if form.title.errors %}<div class="alert alert-error">{{ form.title.errors }}</div>{% endif %}
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+            <strong>{{ form.doc_type.label }}</strong>
+            <div style="display: flex; gap: 1.5rem; margin-top: 0.4rem; flex-wrap: wrap;">
+                {% for radio in form.doc_type %}
+                    <label style="cursor: pointer;">{{ radio.tag }} {{ radio.choice_label }}</label>
+                {% endfor %}
+            </div>
+            {% if form.doc_type.errors %}<div class="alert alert-error">{{ form.doc_type.errors }}</div>{% endif %}
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+            <strong>{{ form.engine.label }}</strong>
+            <div style="display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.4rem;">
+                {% for radio in form.engine %}
+                    <label style="cursor: pointer;">{{ radio.tag }} {{ radio.choice_label }}</label>
+                {% endfor %}
+            </div>
+            <small style="color: var(--muted);">
+                Surya's first run loads the model (can take a few minutes on CPU); later runs reuse it.
+            </small>
+        </div>
+
+        <div style="margin-bottom: 1.25rem;">
+            <label for="{{ form.original_image.id_for_label }}"><strong>{{ form.original_image.label }}</strong></label>
+            {{ form.original_image }}
+            {% if form.original_image.errors %}<div class="alert alert-error">{{ form.original_image.errors }}</div>{% endif %}
+        </div>
+
+        <button type="submit" class="btn" id="submit-btn">Extract Nepali Text</button>
+        <span id="loading-msg" style="display: none; margin-left: 0.75rem; color: var(--muted);">
+            Processing image, please wait...
+        </span>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Recent Scans</h3>
+    {% if recent_scans %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Engine</th>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for scan in recent_scans %}
+                    <tr>
+                        <td>{{ scan.title|default:"Untitled Scan" }}</td>
+                        <td><span class="badge">{{ scan.get_doc_type_display }}</span></td>
+                        <td>{{ scan.engine_used|default:"-" }}</td>
+                        <td>{% if scan.processing_seconds is not None %}{{ scan.processing_seconds }}s{% else %}-{% endif %}</td>
+                        <td>{{ scan.get_status_display }}</td>
+                        <td>{{ scan.created_at|date:"Y-m-d H:i" }}</td>
+                        <td><a href="{% url 'scanner:detail' scan.pk %}">View</a></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="color: var(--muted);">No documents scanned yet. Upload an image above to get started.</p>
+    {% endif %}
+</div>
+
+<script>
+    document.getElementById('ocr-upload-form').addEventListener('submit', function () {
+        document.getElementById('submit-btn').disabled = true;
+        document.getElementById('loading-msg').style.display = 'inline';
+    });
+</script>
+{% endblock %}

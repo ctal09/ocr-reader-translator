@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.title|default:"Scan Result" }} | Nepali OCR{% endblock %}
+
+{% block content %}
+<style>
+    .badge-good { background: #dafbe1; color: #116329; }
+    .badge-fair { background: #fff8c5; color: #7d4e00; }
+    .badge-low  { background: #ffebe9; color: #a40e26; }
+    .quality-note { margin: 0.6rem 0 0 0; font-size: 0.9rem; color: var(--muted); }
+    .rescan-form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    .rescan-form label { font-size: 0.9rem; color: var(--muted); }
+    .rescan-form select { padding: 0.4rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); }
+    .rescan-form ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+</style>
+<div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <div>
+        <h2 style="margin: 0 0 0.35rem 0;">{{ document.title|default:"Scanned Document" }}</h2>
+        <span class="badge">{{ document.get_doc_type_display }}</span>
+        {% if document.engine_used %}<span class="badge">Engine: {{ document.engine_used }}</span>{% endif %}
+        {% if document.processing_seconds is not None %}<span class="badge">Time: {{ document.processing_seconds }}s</span>{% endif %}
+        {% if confidence_pct is not None %}<span class="badge">Confidence: {{ confidence_pct }}%</span>{% endif %}
+        {% if document.quality_level %}<span class="badge badge-{{ document.quality_level }}" title="Share of recognised words that are valid Nepali dictionary words">Text quality: {{ document.text_quality_pct }}%</span>{% endif %}
+        <span class="badge">Status: {{ document.get_status_display }}</span>
+        {% if document.quality_level == 'low' %}
+            <p class="quality-note">Many recognised words are not valid Nepali words, so this scan likely has errors. Please review the text, or rescan with another engine below.</p>
+        {% elif document.quality_level == 'fair' %}
+            <p class="quality-note">Some recognised words are not valid Nepali words. Check the text before using it.</p>
+        {% endif %}
+    </div>
+    <a class="btn btn-secondary" href="{% url 'scanner:upload' %}">Scan Another</a>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h3>Uploaded Image</h3>
+        <img src="{{ document.original_image.url }}" alt="Uploaded document" style="max-width: 100%; border-radius: 6px; border: 1px solid var(--border);">
+        <form method="post" action="{% url 'scanner:rescan' document.pk %}" class="rescan-form" id="rescan-form" style="margin-top: 1rem;"
+              onsubmit="return confirmRescan(this);">
+            {% csrf_token %}
+            <label>Type {{ rescan_form.doc_type }}</label>
+            <label>Engine {{ rescan_form.engine }}</label>
+            <button type="submit" class="btn btn-secondary" id="rescan-btn">Rescan this image</button>
+        </form>
+        {% if document.processed_image %}
+            <details style="margin-top: 1rem;">
+                <summary style="cursor: pointer; color: var(--muted);">View Preprocessed Image</summary>
+                <img src="{{ document.processed_image.url }}" alt="Preprocessed document" style="max-width: 100%; margin-top: 0.5rem; border-radius: 6px; border: 1px solid var(--border);">
+            </details>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <h3 style="margin: 0;">Extracted Nepali Text</h3>
+            <button type="button" class="btn btn-secondary" onclick="copyExtractedText()">Copy Text</button>
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            <textarea name="extracted_text" id="extracted-text">{{ document.extracted_text }}</textarea>
+            <div style="margin-top: 0.75rem; display: flex; gap: 0.75rem; align-items: center;">
+                <button type="submit" class="btn">Save Edits</button>
+                <span id="copy-status" style="color: var(--muted); font-size: 0.9rem;"></span>
+            </div>
+        </form>
+        {% if document.raw_text and document.raw_text != document.extracted_text %}
+            <details style="margin-top: 1rem;">
+                <summary style="cursor: pointer; color: var(--muted);">View Raw OCR Output (before post-processing)</summary>
+                <pre style="white-space: pre-wrap; background: #f6f8fa; padding: 0.75rem; border-radius: 6px; border: 1px solid var(--border); margin-top: 0.5rem; font-size: 0.9rem;">{{ document.raw_text }}</pre>
+            </details>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    function confirmRescan(form) {
+        if (!confirm('Rescan this image? The current text, including any edits you saved, will be replaced.')) {
+            return false;
+        }
+        const btn = document.getElementById('rescan-btn');
+        btn.disabled = true;
+        btn.textContent = 'Scanning… (can take ~30s)';
+        return true;
+    }
+    function copyExtractedText() {
+        const textarea = document.getElementById('extracted-text');
+        navigator.clipboard.writeText(textarea.value).then(function () {
+            document.getElementById('copy-status').textContent = 'Copied to clipboard!';
+        });
+    }
+</script>
+{% endblock %}

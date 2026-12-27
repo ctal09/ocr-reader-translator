@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Home | Nepali OCR &amp; Translator{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Nepali Document Scanner &amp; Hybrid OCR</h2>
+    <p>Upload a printed Nepali document or handwritten notebook page to extract Unicode Devanagari text.</p>
+    <a class="btn" href="{% url 'scanner:upload' %}">Upload &amp; Scan Document</a>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h3>Printed Documents</h3>
+        <p>Uses OpenCV preprocessing (3x cubic upscaling, denoising, adaptive thresholding) paired with <strong>Tesseract (<code>nep</code>)</strong> for fast, accurate printed text extraction.</p>
+    </div>
+    <div class="card">
+        <h3>Handwritten Notes</h3>
+        <p>Uses border cropping paired with <strong>EasyOCR (<code>ne</code>)</strong> neural recognition to handle handwritten Nepali strokes on notebook paper.</p>
+    </div>
+</div>
+{% endblock %}

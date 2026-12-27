@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Nepali OCR &amp; Translator{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #f6f8fa;
+            --card: #ffffff;
+            --border: #d0d7de;
+            --text: #1f2328;
+            --muted: #57606a;
+            --accent: #0969da;
+            --accent-hover: #0550ae;
+            --success-bg: #dafbe1;
+            --success-text: #116329;
+            --error-bg: #ffebe9;
+            --error-text: #cf222e;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 1.25rem;
+        }
+        header {
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+        }
+        .header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        header h1 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+        nav a {
+            color: var(--muted);
+            text-decoration: none;
+            margin-left: 1rem;
+            font-weight: 500;
+        }
+        nav a:hover { color: var(--accent); }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+        .btn {
+            display: inline-block;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 0.55rem 1rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn:hover { background: var(--accent-hover); }
+        .btn-secondary {
+            background: #eaeef2;
+            color: var(--text);
+        }
+        .btn-secondary:hover { background: #d8dee4; }
+        .alert {
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+        }
+        .alert-success { background: var(--success-bg); color: var(--success-text); }
+        .alert-error { background: var(--error-bg); color: var(--error-text); }
+        .badge {
+            display: inline-block;
+            padding: 0.15rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: #eaeef2;
+            color: var(--text);
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.25rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.92rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.6rem 0.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+        th { color: var(--muted); font-weight: 600; }
+        input[type="text"], input[type="file"], textarea {
+            width: 100%;
+            padding: 0.55rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.95rem;
+        }
+        textarea {
+            min-height: 260px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container header-inner">
+            <h1>Nepali OCR Scanner &amp; Translator</h1>
+            <nav>
+                <a href="{% url 'core:home' %}">Home</a>
+                <a href="{% url 'scanner:upload' %}">Scan &amp; OCR</a>
+                <a href="{% url 'scanner:list' %}">Scanner API</a>
+                <a href="{% url 'translator:list' %}">Translator API</a>
+                <a href="/admin/">Admin</a>
+            </nav>
+        </div>
+    </header>
+    <main class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'success' }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
