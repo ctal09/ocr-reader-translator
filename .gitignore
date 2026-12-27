@@ -5,3 +5,8 @@ db.sqlite3
 media/
 .easyocr_models/
 .env
+
+# generated caches / results
+scanner/data/_bktree.pkl
+eval/.ocr_cache.json
+eval/results/

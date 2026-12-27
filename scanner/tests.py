@@ -332,3 +332,79 @@ class DocumentScannerTests(TestCase):
         screenshot = np.full((120, 200, 3), 255, dtype=np.uint8)
         result = detect_and_warp_document(screenshot)
         self.assertEqual(result.shape, screenshot.shape)
+
+
+class MetricsTests(TestCase):
+    def test_cer_wer_basic(self):
+        from .metrics import cer, wer
+
+        self.assertEqual(cer('नेपाल', 'नेपाल'), 0.0)
+        self.assertAlmostEqual(wer('म घर जान्छु', 'म घर जान्छ'), 1 / 3)
+        self.assertEqual(cer('', 'काम'), 1.0)  # everything deleted
+
+    def test_normalisation_ignores_whitespace_and_zero_width(self):
+        from .metrics import cer
+
+        self.assertEqual(cer('नेपाल  \n देश', 'नेपाल देश'), 0.0)
+        self.assertEqual(cer('गर्थिन्\u200c', 'गर्थिन्'), 0.0)
+
+    def test_corpus_rate_is_pooled_not_averaged(self):
+        from .metrics import corpus_rate
+
+        # 1 error in 2 chars and 0 errors in 98 chars -> 1%, not 25%
+        self.assertAlmostEqual(corpus_rate([(1, 2), (0, 98)]), 0.01)
+
+
+class EvaluationCommandTests(TestCase):
+    def test_make_eval_set_and_evaluate_with_mocked_engine(self):
+        import cv2
+        import numpy as np
+        from pathlib import Path
+        from django.core.management import call_command
+        from io import StringIO
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'sentences.txt').write_text(
+                'hw01\tनेपाल एक देश हो ।\nhw02\tमेरो घर काठमाडौंमा छ ।\nhw03\tशिक्षा जीवनको आधार हो ।\n',
+                encoding='utf-8',
+            )
+            call_command('make_eval_set', dir=str(root), stdout=StringIO())
+            self.assertEqual((root / 'handwritten' / 'hw02.txt').read_text(encoding='utf-8').strip(),
+                             'मेरो घर काठमाडौंमा छ ।')
+            self.assertTrue((root / 'WRITE_THESE.md').exists())
+
+            # fake "photos" for the 3 handwritten sentences
+            for i in (1, 2, 3):
+                cv2.imwrite(str(root / 'handwritten' / f'hw0{i}.jpg'), np.full((20, 40, 3), 255, np.uint8))
+
+            calls = []
+
+            def fake_engine(engine, path):
+                calls.append(path)
+                ref = Path(path).with_suffix('.txt').read_text(encoding='utf-8')
+                return None, {'text': ref.strip(), 'confidence': None}  # perfect OCR
+
+            out = StringIO()
+            with patch('scanner.management.commands.evaluate_ocr._run_engine', side_effect=fake_engine):
+                call_command('evaluate_ocr', dir=str(root), set='handwritten', engines='surya', stdout=out)
+                first_run_calls = len(calls)
+                call_command('evaluate_ocr', dir=str(root), set='handwritten', engines='surya', stdout=StringIO())
+            self.assertEqual(first_run_calls, 3)
+            self.assertEqual(len(calls), 3)  # second run came from the cache
+            self.assertIn('0.000', out.getvalue())
+            self.assertTrue(list((root / 'results').glob('*.csv')))
+
+    def test_split_is_disjoint_and_stable(self):
+        from pathlib import Path
+        from .management.commands.evaluate_ocr import collect_samples
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for i in range(9):
+                (d / f'a{i}.png').write_bytes(b'x')
+                (d / f'a{i}.txt').write_text('x', encoding='utf-8')
+            tune, test = collect_samples(d, 'tune'), collect_samples(d, 'test')
+            self.assertEqual(len(test), 3)
+            self.assertFalse(set(tune) & set(test))
+            self.assertEqual(len(tune) + len(test), 9)
